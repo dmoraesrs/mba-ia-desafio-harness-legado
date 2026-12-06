@@ -15,7 +15,8 @@ repositório (clone ou worktree) sobe isolada: portas, banco, anexos e worker pr
 | Testes unitários da API | `cd api && npx vitest run` |
 | Caixa-preta contra esta cópia | `cd blackbox && npm ci && API_URL=<API> npm test` |
 
-`<API>` é o endereço "API:" que o `up.sh` imprime (também em `.balcao/portas.env`). Rodar o
+`<API>` é o endereço "API:" que o `up.sh` imprime (também em `.balcao/portas.env`). Sem
+`API_URL`, a caixa-preta usa `localhost:4000`, que pode ser a API de outra cópia. Rodar o
 `up.sh` de novo é seguro: reaproveita portas e a seed não duplica. Nunca fixe porta, nunca mate
 processo de outra cópia e nunca rode `docker compose` direto: use os scripts.
 
