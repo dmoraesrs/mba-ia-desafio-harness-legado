@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Hook instalado pela subida (git config core.hooksPath .githooks).
+# Bloqueia o commit se qualquer gate falhar. Roda, no mínimo:
+#   G1 tipos: tsc --noEmit em api/ e web/
+#   G2 lint:  eslint --max-warnings 0 em api/ e web/
+# e também os demais gates (G3 a G12), que levam poucos segundos.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+echo "pre-commit: rodando os gates (G1 tipos, G2 lint e demais)..."
+if ! ./scripts/gates.sh G1 G2 G3 G4 G5 G6 G7 G8 G9 G10 G11 G12 > .balcao/pre-commit.log 2>&1; then
+  sed -n '/=== Resultado/,$p' .balcao/pre-commit.log
+  echo "Commit bloqueado pelos gates. Log completo: .balcao/pre-commit.log"
+  exit 1
+fi
+echo "pre-commit: gates aprovados."

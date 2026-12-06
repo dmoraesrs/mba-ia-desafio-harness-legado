@@ -1,3 +1,21 @@
+# Uma pilha por cópia do repositório. Não rode direto: ./scripts/up.sh escolhe o nome do projeto
+# (balcao-<pasta>-<hash>), as portas livres e a pasta de anexos desta cópia e exporta as variáveis.
+x-api: &api
+  build: ./api
+  user: "${HOST_UID:?rode ./scripts/up.sh}:${HOST_GID:?rode ./scripts/up.sh}"
+  environment: &api-env
+    DATABASE_URL: postgresql://balcao:balcao@db:5432/balcao
+    JWT_SECRET: ${JWT_SECRET:-dev-secret}
+    AI_MODE: ${AI_MODE:-fake}
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    UPLOAD_DIR: /data/uploads
+    TRIAGE_INTERVAL_MS: ${TRIAGE_INTERVAL_MS:-2000}
+  volumes:
+    - ${UPLOAD_DIR_HOST:?rode ./scripts/up.sh}:/data/uploads
+  depends_on:
+    db:
+      condition: service_healthy
+
 services:
   db:
     image: postgres:16
@@ -6,9 +24,56 @@ services:
       POSTGRES_PASSWORD: balcao
       POSTGRES_DB: balcao
     ports:
-      - "5432:5432"
+      - "${DB_PORT:?rode ./scripts/up.sh}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U balcao -d balcao"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    mem_limit: 256m
+
+  migrate:
+    <<: *api
+    command: ["sh", "-c", "npx prisma migrate deploy && npx tsx prisma/seed.ts"]
+    profiles: ["setup"]
+    mem_limit: 512m
+
+  api:
+    <<: *api
+    command: ["npx", "tsx", "src/main.ts"]
+    environment:
+      <<: *api-env
+      PORT: ${API_PORT:?rode ./scripts/up.sh}
+      CORS_ORIGIN: http://localhost:${WEB_PORT:?rode ./scripts/up.sh}
+    ports:
+      - "${API_PORT}:${API_PORT}"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+    mem_limit: 384m
+
+  worker:
+    <<: *api
+    command: ["npx", "tsx", "src/jobs/triage-worker.ts"]
+    mem_limit: 256m
+
+  web:
+    build: ./web
+    command: ["npx", "vite", "--host", "0.0.0.0", "--port", "${WEB_PORT}", "--strictPort"]
+    environment:
+      VITE_API_URL: http://localhost:${API_PORT}
+    ports:
+      - "${WEB_PORT}:${WEB_PORT}"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:${WEB_PORT}/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+    mem_limit: 384m
 
 volumes:
   pgdata:
