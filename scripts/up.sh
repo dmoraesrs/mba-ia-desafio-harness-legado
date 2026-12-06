@@ -2,6 +2,8 @@
 # Sobe o Balcão desta cópia: Postgres próprio, migrations, seed, API, worker de triagem e front.
 # Pode rodar de novo sem derrubar antes. Uso: ./scripts/up.sh
 set -euo pipefail
+# Com set -e, um comando que falha encerra o script sem explicar nada: diga onde parou.
+trap 'echo "up.sh falhou na linha $LINENO: $BASH_COMMAND" >&2' ERR
 source "$(dirname "$0")/lib/copia.sh"
 cd "$ROOT"
 

@@ -3,6 +3,7 @@
 # com --volumes, apaga também o banco desta cópia.
 # Uso: ./scripts/down.sh [--volumes]
 set -euo pipefail
+trap 'echo "down.sh falhou na linha $LINENO: $BASH_COMMAND" >&2' ERR
 source "$(dirname "$0")/lib/copia.sh"
 cd "$ROOT"
 extra=()
